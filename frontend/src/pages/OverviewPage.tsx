@@ -18,7 +18,7 @@ const ROLE_CAPABILITIES: Record<Role, string[]> = {
     'Record delivery attempts',
     'Add and edit riders',
   ],
-  viewer: ['View shipments, riders and their delivery history'],
+  viewer: ['View shipments, riders and their delivery history', 'View analytics and export CSV'],
 };
 
 export function OverviewPage() {

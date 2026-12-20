@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 
 import { RequireAuth } from './auth/RequireAuth';
 import { AppLayout } from './layouts/AppLayout';
+import { AnalyticsRoute } from './pages/AnalyticsRoute';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -24,6 +25,10 @@ export const routes: RouteObject[] = [
       { path: 'shipments', element: <ShipmentsPage /> },
       { path: 'shipments/:shipmentId', element: <ShipmentDetailPage /> },
       { path: 'riders', element: <RidersPage /> },
+      {
+        path: 'analytics',
+        element: <AnalyticsRoute />,
+      },
       {
         path: 'team',
         element: (

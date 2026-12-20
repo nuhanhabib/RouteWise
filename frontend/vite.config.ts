@@ -25,12 +25,26 @@ export default defineConfig(({ mode }) => {
           // Vendor code changes rarely, so separate chunks stay cached across deploys.
           codeSplitting: {
             groups: [
+              // Higher priority wins when a module matches several groups. Core MUI
+              // must claim its modules before the charts group, or the entry page would
+              // depend on (and preload) the charts chunk.
               {
                 name: 'react',
+                priority: 40,
                 test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/,
               },
-              { name: 'mui', test: /node_modules[\\/](@mui|@emotion)[\\/]/ },
-              { name: 'vendor', test: /node_modules[\\/]/ },
+              {
+                name: 'mui',
+                priority: 30,
+                test: /node_modules[\\/](@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker|icons-material)|@emotion)[\\/]/,
+              },
+              {
+                // Charts are only needed on the analytics page, which loads on demand.
+                name: 'charts',
+                priority: 20,
+                test: /node_modules[\\/](@mui[\\/](x-charts|x-charts-vendor|x-internals)|d3-[a-z-]+|internmap)[\\/]/,
+              },
+              { name: 'vendor', priority: 10, test: /node_modules[\\/]/ },
             ],
           },
         },
