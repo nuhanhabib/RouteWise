@@ -1,11 +1,12 @@
-.PHONY: help up down logs demo-org migrate test test-backend test-frontend lint
+.PHONY: help up down logs demo-org seed migrate test test-backend test-frontend lint
 
 help:
 	@echo "up             Build and start the local stack"
 	@echo "down           Stop the stack (data volumes are kept)"
 	@echo "logs           Follow logs from all services"
 	@echo "migrate        Apply database migrations"
-	@echo "demo-org       Create a demo organization with one user per role"
+	@echo "demo-org       Create an empty demo organization with one user per role"
+	@echo "seed           Create a demo organization full of synthetic history"
 	@echo "test           Run backend and frontend test suites"
 	@echo "lint           Run all linters and type checks"
 
@@ -23,6 +24,9 @@ migrate:
 
 demo-org:
 	docker compose exec backend python manage.py create_demo_org
+
+seed:
+	docker compose exec backend python manage.py seed_demo
 
 test: test-backend test-frontend
 

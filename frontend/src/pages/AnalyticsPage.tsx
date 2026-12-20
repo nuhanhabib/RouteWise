@@ -217,7 +217,7 @@ function Dashboard({ data }: { data: AnalyticsSummary }) {
       <Grid size={12} sx={{ minWidth: 0 }}>
         <ChartCard
           title="Late rate by zone and hour"
-          subtitle="Each cell is the percentage of deliveries to that zone, in that hour of the day (Dhaka time), that arrived late."
+          subtitle="Each cell is the percentage of deliveries to that zone, promised for that hour of the day (Dhaka time), that arrived late."
         >
           <LateRateHeatmap cells={data.heatmap} zones={data.by_zone.map((zone) => zone.zone)} />
         </ChartCard>

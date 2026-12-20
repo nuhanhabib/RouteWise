@@ -156,10 +156,12 @@ class TestBreakdowns:
         assert zones["Dhanmondi"]["failed_attempts"] == 1
         assert zones["Uttara"]["delivered"] == 0 and zones["Uttara"]["on_time_rate"] is None
 
-    def test_heatmap_buckets_by_dhaka_hour_and_flags_small_samples(self, org_a, deliver, gulshan):
+    def test_heatmap_buckets_by_promised_dhaka_hour_and_flags_small_samples(
+        self, org_a, deliver, gulshan
+    ):
         for _ in range(5):
-            deliver(dhaka(1, 18, 10), late_by=-5)  # Delivered at 18:05 Dhaka time.
-        deliver(dhaka(1, 18, 30), late_by=10)  # Delivered at 18:40.
+            deliver(dhaka(1, 18, 10), late_by=-5)  # Promised 18:10 Dhaka time.
+        deliver(dhaka(1, 18, 30), late_by=45)  # Promised 18:30, delivered 19:15: still 18.
         deliver(dhaka(2, 9, 0), late_by=10)
 
         cells = {

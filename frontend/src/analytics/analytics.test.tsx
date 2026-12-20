@@ -38,7 +38,7 @@ describe('LateRateHeatmap', () => {
     render(
       <LateRateHeatmap cells={ANALYTICS.heatmap} zones={ANALYTICS.by_zone.map((z) => z.zone)} />,
     );
-    const table = screen.getByRole('table', { name: 'Late rate by zone and hour of delivery' });
+    const table = screen.getByRole('table', { name: 'Late rate by zone and promised hour' });
 
     expect(within(table).getByRole('rowheader', { name: 'Gulshan' })).toBeVisible();
     expect(within(table).queryByRole('rowheader', { name: 'Uttara' })).toBeNull();

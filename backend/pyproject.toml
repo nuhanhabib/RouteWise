@@ -27,6 +27,9 @@ ignore = ["RUF012"]
 "**/tests/**" = ["S101", "S105", "S106", "S311"]
 "conftest.py" = ["S101", "S105", "S106"]
 "config/settings/*" = ["F403", "F405"]
+# Synthetic demo data must be reproducible from a seed, so it uses random, not secrets.
+"apps/delivery/synthetic.py" = ["S311"]
+"apps/delivery/management/commands/seed_demo.py" = ["S311"]
 
 [tool.mypy]
 python_version = "3.12"
