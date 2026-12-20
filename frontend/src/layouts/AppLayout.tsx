@@ -1,8 +1,10 @@
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import GroupOutlined from '@mui/icons-material/GroupOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
+import LocalShippingOutlined from '@mui/icons-material/LocalShippingOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import MenuIcon from '@mui/icons-material/Menu';
+import TwoWheelerOutlined from '@mui/icons-material/TwoWheelerOutlined';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
@@ -33,6 +35,8 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Overview', icon: <DashboardOutlined /> },
+  { to: '/shipments', label: 'Shipments', icon: <LocalShippingOutlined /> },
+  { to: '/riders', label: 'Riders', icon: <TwoWheelerOutlined /> },
   { to: '/team', label: 'Team', icon: <GroupOutlined />, roles: ['admin'] },
   { to: '/audit-log', label: 'Audit log', icon: <HistoryOutlined />, roles: ['admin'] },
 ];

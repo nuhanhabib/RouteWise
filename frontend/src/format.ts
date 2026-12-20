@@ -12,3 +12,23 @@ export function describeChanges(changes: AuditEntry['changes']): string {
     })
     .join('; ');
 }
+
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Asia/Dhaka',
+});
+
+/** Dates are shown in Dhaka time regardless of the viewer's own time zone. */
+export function formatDateTime(iso: string | null): string {
+  return iso ? dateTimeFormat.format(new Date(iso)) : '';
+}
+
+/** Value for an <input type="datetime-local">, in the browser's local time. */
+export function toDateTimeLocal(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}

@@ -13,8 +13,12 @@ const ROLE_CAPABILITIES: Record<Role, string[]> = {
     'Review the audit log',
     'Everything a dispatcher can do',
   ],
-  dispatcher: ['Create and assign shipments', 'Accept or override rider recommendations'],
-  viewer: ['View shipments, riders and analytics', 'Export reports'],
+  dispatcher: [
+    'Create shipments and assign riders',
+    'Record delivery attempts',
+    'Add and edit riders',
+  ],
+  viewer: ['View shipments, riders and their delivery history'],
 };
 
 export function OverviewPage() {
