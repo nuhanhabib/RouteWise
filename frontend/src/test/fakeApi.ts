@@ -45,3 +45,11 @@ export const signedOut: Handler = () => ({ status: 401, body: { detail: 'Not sig
 export const signedInAs =
   (user: User): Handler =>
   () => ({ status: 200, body: { access: 'access-token', user } });
+
+export const DISPATCHER: User = {
+  ...ADMIN,
+  id: 3,
+  email: 'dispatcher@gulshan.example.com',
+  full_name: 'Sadia Islam',
+  role: 'dispatcher',
+};
