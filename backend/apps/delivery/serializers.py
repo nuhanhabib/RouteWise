@@ -127,11 +127,14 @@ class AttemptSerializer(serializers.ModelSerializer[DeliveryAttempt]):
 
 
 class ShipmentListSerializer(serializers.ModelSerializer[Shipment]):
+    """Expects ``risks`` in the context: a dict of shipment ID to risk data."""
+
     pickup_zone = ZoneRefSerializer(read_only=True)
     dropoff_zone = ZoneRefSerializer(read_only=True)
     rider = RiderRefSerializer(read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     is_late = serializers.BooleanField(read_only=True)
+    risk = serializers.SerializerMethodField()
 
     class Meta:
         model = Shipment
@@ -148,9 +151,15 @@ class ShipmentListSerializer(serializers.ModelSerializer[Shipment]):
             "rider",
             "delivered_at",
             "is_late",
+            "risk",
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_risk(self, shipment: Shipment) -> dict[str, Any] | None:
+        """Risk score for shipments still in progress; null once delivered or cancelled."""
+        risks: dict[int, dict[str, Any]] = self.context.get("risks", {})
+        return risks.get(shipment.pk)
 
 
 class ShipmentDetailSerializer(ShipmentListSerializer):

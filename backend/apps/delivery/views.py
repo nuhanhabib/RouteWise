@@ -9,6 +9,7 @@ from rest_framework.serializers import BaseSerializer
 
 from apps.core.mixins import OrganizationScopedMixin, organization_id_of
 from apps.core.permissions import IsOrganizationMember, ReadOnlyOrDispatcher, current_member
+from apps.risk import services as risk
 
 from . import services
 from .models import DeliveryAttempt, Rider, Shipment, ShipmentStatus, Zone
@@ -151,6 +152,17 @@ class ShipmentViewSet(
             queryset = queryset.order_by(ordering, "-id")
         return queryset
 
+    def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
+        if page is None:  # Pagination is always configured; keep mypy and DRF happy.
+            page = list(self.get_queryset())
+        risks = {pk: risk.summary(a) for pk, a in risk.assess_shipments(page).items()}
+        serializer = ShipmentListSerializer(page, many=True, context={"risks": risks})
+        return self.get_paginated_response(serializer.data)
+
+    def retrieve(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        return Response(self._serialize_detail(self.get_object()))
+
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = ShipmentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -210,4 +222,9 @@ class ShipmentViewSet(
     def _detail(self, pk: int) -> dict[str, Any]:
         """Re-read a shipment after a change, with everything the detail view shows."""
         shipment = self._with_detail_relations(super().get_queryset()).get(pk=pk)
-        return dict(ShipmentDetailSerializer(shipment).data)
+        return self._serialize_detail(shipment)
+
+    @staticmethod
+    def _serialize_detail(shipment: Shipment) -> dict[str, Any]:
+        risks = {pk: risk.detail(a) for pk, a in risk.assess_shipments([shipment]).items()}
+        return dict(ShipmentDetailSerializer(shipment, context={"risks": risks}).data)
