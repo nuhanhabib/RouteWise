@@ -11,6 +11,12 @@ class AuditAction(models.TextChoices):
     USER_ROLE_CHANGED = "user.role_changed", "Role changed"
     USER_DEACTIVATED = "user.deactivated", "User deactivated"
     USER_REACTIVATED = "user.reactivated", "User reactivated"
+    RIDER_CREATED = "rider.created", "Rider created"
+    RIDER_UPDATED = "rider.updated", "Rider updated"
+    SHIPMENT_CREATED = "shipment.created", "Shipment created"
+    SHIPMENT_ASSIGNED = "shipment.assigned", "Rider assigned"
+    SHIPMENT_STATUS_CHANGED = "shipment.status_changed", "Shipment status changed"
+    SHIPMENT_ATTEMPT_RECORDED = "shipment.attempt_recorded", "Delivery attempt recorded"
 
 
 class AuditLog(models.Model):

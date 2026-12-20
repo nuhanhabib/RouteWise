@@ -10,6 +10,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/auth/", include("apps.accounts.urls.auth")),
     path("api/", include("apps.accounts.urls.api")),
     path("api/", include("apps.audit.urls")),
+    path("api/", include("apps.delivery.urls")),
 ]
 
 if settings.ADMIN_URL:

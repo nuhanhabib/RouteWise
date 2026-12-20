@@ -104,7 +104,7 @@ def _change_role(user: User, role: Role, actor: User, request: HttpRequest | Non
 def _set_active(user: User, is_active: bool, actor: User, request: HttpRequest | None) -> None:
     if not is_active:
         if user.pk == actor.pk:
-            raise ValidationError({"is_active": "You cannot deactivate your own account."})
+            raise ValidationError({"is_active": ["You cannot deactivate your own account."]})
         if user.role == Role.ADMIN:
             _ensure_another_active_admin(user)
     user.is_active = is_active
