@@ -2,9 +2,10 @@
 
 Dispatch and delivery-delay risk for courier companies in Dhaka.
 
-> **Status: Phase 3 of the build.** Accounts, roles, authentication, the audit log,
-> Dhaka delivery zones, riders, shipments, delivery attempts and the delay-risk scoring
-> engine are in place. Ranked rider assignment and analytics arrive in later phases.
+> **Status: Phase 4 of the build.** Accounts, roles, authentication, the audit log,
+> Dhaka delivery zones, riders, shipments, delivery attempts, the delay-risk scoring
+> engine and ranked rider assignment with logged overrides are in place. Analytics
+> arrive in a later phase.
 
 ## The problem
 
@@ -66,6 +67,7 @@ backend/
   apps/audit/        Append-only audit log
   apps/delivery/     Zones, riders, shipments, delivery attempts and their lifecycle
   apps/risk/         Pure delay-risk engine and the code that feeds it real data
+  apps/assignment/   Pure rider ranking, recommendations and the assignment decision log
 frontend/
   src/api/           Fetch wrapper with in-memory token and silent refresh
   src/auth/          Auth context, route guards, role types
@@ -130,6 +132,43 @@ query, and tests pin the number of queries so this stays true.
 The congestion profile, zone factors and thresholds are reasoned estimates, not values
 fitted to real traffic data. They are named constants at the top of the engine so they
 can be tuned, or replaced by figures learned from delivery history later.
+
+## How riders are ranked
+
+When a dispatcher assigns a shipment, every active rider with a free slot is ranked by a
+fit score from 0 to 100 (higher is better). The ranking lives in
+[`backend/apps/assignment/ranking.py`](backend/apps/assignment/ranking.py), which is
+pure like the risk engine.
+
+| Component            | Weight | Full points when                                       |
+| -------------------- | -----: | ------------------------------------------------------ |
+| Projected delay risk |     60 | The shipment's risk with this rider would be 0         |
+| Proximity to pickup  |     25 | The rider's home zone is the pickup zone (0 at 15 km+) |
+| Spare capacity       |     15 | The rider would still have every slot free             |
+
+- **Projected delay risk** runs the risk engine as if the shipment were already assigned
+  to that rider, so the rider's on-time history and load count alongside traffic,
+  distance and the promised window.
+- **Proximity** uses the rider's home zone, because live rider locations are not tracked.
+- **Spare capacity** spreads work across the team, so the most reliable rider is not
+  handed every parcel until they reach their limit.
+
+Riders at capacity are left out (the dialog says how many). Ties go to the lower
+projected risk, then alphabetical order. Each rider in the list shows one sentence per
+component, for example "Based in Mirpur, about 8.2 km from pickup in Gulshan."
+
+**Accepting or overriding.** The top rider is pre-selected. Choosing anyone else is an
+override and needs a reason (knows the area, already nearby, customer request, balancing
+workload, vehicle suits the parcel, or other) plus an optional note. The server
+recomputes the ranking at the moment of assignment rather than trusting what the browser
+showed, and decides there whether the choice is an override.
+
+Every assignment, accepted or overridden, is stored as an `AssignmentDecision` with the
+recommended rider, the chosen rider's rank and score, the reason, and a snapshot of the
+top five. Overrides also get their own audit log entry ("Recommendation overridden") that
+names both riders and the reason. Keeping accepted decisions too makes it possible to
+measure how often dispatchers disagree with the ranking, and whether overrides deliver
+later or earlier.
 
 ## Running locally with Docker
 
@@ -206,7 +245,8 @@ scan of the full git history.
 | GET         | `/api/shipments/`        | any member           | Includes risk score and level; `?status=`, `?dropoff_zone=`, `?rider=`, `?search=`, `?ordering=` |
 | POST        | `/api/shipments/`        | dispatcher, admin    | Create; distance is estimated if omitted  |
 | GET         | `/api/shipments/{id}/`   | any member           | Detail with attempts and risk breakdown   |
-| POST        | `/api/shipments/{id}/assign/`   | dispatcher, admin | Assign or reassign a rider          |
+| GET         | `/api/shipments/{id}/recommendations/` | any member | Ranked riders with explanations |
+| POST        | `/api/shipments/{id}/assign/`   | dispatcher, admin | Assign; `override_reason` required unless choosing the top rider |
 | POST        | `/api/shipments/{id}/start/`    | dispatcher, admin | Mark out for delivery               |
 | POST        | `/api/shipments/{id}/attempts/` | dispatcher, admin | Record a delivered or failed attempt |
 | POST        | `/api/shipments/{id}/cancel/`   | dispatcher, admin | Cancel                              |
@@ -340,8 +380,11 @@ deployment phase.
 - One organization per user (see design decisions).
 - Shipment details cannot be edited after creation yet; cancel and recreate instead.
 - Zone centroids are approximate and distance estimates ignore actual routes.
-- The rider picker lists active riders alphabetically; ranked recommendations come with
-  the rider-assignment phase.
+- Proximity uses each rider's home zone, not their live position.
+- If the ranking shifts between opening the dialog and confirming (for example, the hour
+  changes or another dispatcher assigns a parcel), the server may ask for an override
+  reason even though the dispatcher picked the rider shown as top. The dialog then shows
+  that message and the dispatcher can reopen it to see the fresh ranking.
 - There is no self-service password reset yet; admins set a temporary password when
   adding a member.
 - Signing in from two tabs at exactly the same moment can sign one of them out, because
@@ -349,6 +392,6 @@ deployment phase.
   tab.
 - Risk scores are computed on request rather than stored, so the shipment list cannot
   yet be sorted or filtered by risk.
-- Next phases: ranked rider assignment with logged overrides; analytics with Redis caching and CSV export;
+- Next phases: analytics with Redis caching and CSV export;
   the synthetic data seed; Playwright end-to-end tests; deployment; and a final security
   audit.
