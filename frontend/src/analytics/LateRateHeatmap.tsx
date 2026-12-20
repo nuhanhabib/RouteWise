@@ -11,7 +11,7 @@ interface LateRateHeatmapProps {
 }
 
 /**
- * Late rate by drop-off zone (rows) and Dhaka hour of delivery (columns).
+ * Late rate by drop-off zone (rows) and the Dhaka hour of the promised time (columns).
  *
  * Rendered as a real table so it is also the accessible data view: every cell carries
  * its numbers as text for screen readers and in a hover tooltip.
@@ -30,7 +30,7 @@ export function LateRateHeatmap({ cells, zones }: LateRateHeatmapProps) {
       <Box sx={{ overflowX: 'auto', position: 'relative' }}>
         <Box
           component="table"
-          aria-label="Late rate by zone and hour of delivery"
+          aria-label="Late rate by zone and promised hour"
           sx={{ borderCollapse: 'separate', borderSpacing: '2px', fontSize: '0.75rem' }}
         >
           <thead>

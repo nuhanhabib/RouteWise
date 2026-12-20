@@ -185,9 +185,15 @@ def _by_zone(
 
 
 def _heatmap(delivered: QuerySet[Shipment]) -> list[dict[str, Any]]:
-    """Late rate by drop-off zone and the Dhaka hour of delivery. Empty cells are omitted."""
+    """Late rate by drop-off zone and the Dhaka hour of the promised time.
+
+    Bucketing by promised hour, not delivery hour, matters: late parcels are delivered
+    later by definition, so grouping by delivery hour would pile them into the evening
+    columns and exaggerate late-night lateness.
+    Empty cells are omitted.
+    """
     rows = (
-        delivered.annotate(hour=ExtractHour("delivered_at", tzinfo=DHAKA))
+        delivered.annotate(hour=ExtractHour("promised_by", tzinfo=DHAKA))
         .values("dropoff_zone_id", "hour")
         .annotate(delivered=Count("id"), late=Count("id", filter=LATE))
         .order_by("dropoff_zone_id", "hour")
