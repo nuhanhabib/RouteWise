@@ -25,7 +25,10 @@ export default defineConfig(({ mode }) => {
           // Vendor code changes rarely, so separate chunks stay cached across deploys.
           codeSplitting: {
             groups: [
-              { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
+              {
+                name: 'react',
+                test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/,
+              },
               { name: 'mui', test: /node_modules[\\/](@mui|@emotion)[\\/]/ },
               { name: 'vendor', test: /node_modules[\\/]/ },
             ],
