@@ -1,6 +1,6 @@
 import type { ChipProps } from '@mui/material/Chip';
 
-import type { FailureReason, ShipmentStatus, VehicleType } from '../api/delivery';
+import type { FailureReason, RiskLevel, ShipmentStatus, VehicleType } from '../api/delivery';
 
 export const STATUS_LABELS: Record<ShipmentStatus, string> = {
   pending: 'Pending',
@@ -45,3 +45,11 @@ export function allowedActions(status: ShipmentStatus) {
     cancel: status === 'pending' || status === 'assigned' || status === 'failed',
   };
 }
+
+export const RISK_LABELS: Record<RiskLevel, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+};
+
+export const RISK_COLORS = { low: 'success', medium: 'warning', high: 'error' } as const;

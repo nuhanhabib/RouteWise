@@ -52,6 +52,26 @@ export interface RiderInput {
   is_active?: boolean;
 }
 
+export type RiskLevel = 'low' | 'medium' | 'high';
+
+export interface RiskSummary {
+  score: number;
+  level: RiskLevel;
+}
+
+export interface RiskFactor {
+  key: 'window' | 'congestion' | 'distance' | 'history' | 'load';
+  label: string;
+  weight: number;
+  intensity: number;
+  points: number;
+  explanation: string;
+}
+
+export interface RiskDetail extends RiskSummary {
+  factors: RiskFactor[];
+}
+
 export interface Shipment {
   id: number;
   tracking_code: string;
@@ -65,6 +85,8 @@ export interface Shipment {
   rider: RiderRef | null;
   delivered_at: string | null;
   is_late: boolean;
+  /** Null once a shipment is delivered or cancelled. */
+  risk: RiskSummary | null;
   created_at: string;
 }
 
@@ -79,7 +101,8 @@ export interface Attempt {
   notes: string;
 }
 
-export interface ShipmentDetail extends Shipment {
+export interface ShipmentDetail extends Omit<Shipment, 'risk'> {
+  risk: RiskDetail | null;
   recipient_phone: string;
   delivery_address: string;
   weight_kg: string;

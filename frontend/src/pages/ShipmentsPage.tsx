@@ -26,6 +26,7 @@ import { ErrorState } from '../components/ErrorState';
 import { LoadingState } from '../components/LoadingState';
 import { PageHeader } from '../components/PageHeader';
 import { STATUS_LABELS } from '../delivery/labels';
+import { RiskBadge } from '../delivery/RiskBadge';
 import { StatusChip } from '../delivery/StatusChip';
 import { useZones } from '../delivery/useZones';
 import { formatDateTime } from '../format';
@@ -90,6 +91,7 @@ export function ShipmentsPage() {
                 <TableCell>Promised by</TableCell>
                 <TableCell>Rider</TableCell>
                 <TableCell>Status</TableCell>
+                <TableCell>Delay risk</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -135,6 +137,15 @@ export function ShipmentsPage() {
                   </TableCell>
                   <TableCell>
                     <StatusChip status={shipment.status} />
+                  </TableCell>
+                  <TableCell>
+                    {shipment.risk ? (
+                      <RiskBadge risk={shipment.risk} />
+                    ) : (
+                      <Typography variant="body2" color="text.secondary" aria-label="Not scored">
+                        &ndash;
+                      </Typography>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

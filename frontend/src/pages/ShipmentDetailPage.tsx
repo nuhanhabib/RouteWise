@@ -25,6 +25,7 @@ import { useAuth } from '../auth/AuthContext';
 import { ErrorState } from '../components/ErrorState';
 import { LoadingState } from '../components/LoadingState';
 import { allowedActions } from '../delivery/labels';
+import { RiskBreakdown } from '../delivery/RiskBreakdown';
 import { StatusChip } from '../delivery/StatusChip';
 import { formatDateTime } from '../format';
 import { AssignRiderDialog } from './AssignRiderDialog';
@@ -175,7 +176,8 @@ export function ShipmentDetailPage() {
             </CardContent>
           </Card>
         </Grid>
-        <Grid size={{ xs: 12, md: 5 }}>
+        <Grid size={{ xs: 12, md: 5 }} sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {data.risk && <RiskBreakdown risk={data.risk} />}
           <Card>
             <CardContent>
               <Typography variant="h2" gutterBottom>
