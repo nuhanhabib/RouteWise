@@ -13,6 +13,13 @@ class TestHealth:
         assert response.status_code == 200
         assert response.json() == {"status": "ok"}
 
+    def test_liveness_answers_platform_probes_on_any_host(self, client):
+        response = client.get("/api/health/", HTTP_HOST="10.0.0.12:8000")
+        assert response.status_code == 200
+
+    def test_other_endpoints_still_reject_unknown_hosts(self, client):
+        assert client.get("/api/health/ready/", HTTP_HOST="evil.example").status_code == 400
+
     @pytest.mark.django_db
     def test_readiness_reports_dependencies(self, api_client):
         response = api_client.get(reverse("health-ready"))
@@ -21,8 +28,9 @@ class TestHealth:
 
 
 class TestSecurityHeaders:
+    @pytest.mark.django_db
     def test_api_responses_carry_security_headers(self, api_client):
-        response = api_client.get(reverse("health-live"))
+        response = api_client.get(reverse("health-ready"))
         assert response["X-Content-Type-Options"] == "nosniff"
         assert response["X-Frame-Options"] == "DENY"
         assert response["Referrer-Policy"] == "strict-origin-when-cross-origin"
@@ -37,17 +45,17 @@ class TestSecurityHeaders:
         assert response.json() == {"detail": "Not found."}
 
     def test_api_does_not_expose_browsable_html(self, api_client):
-        response = api_client.get(reverse("health-live"), HTTP_ACCEPT="text/html")
+        response = api_client.get(reverse("auth-csrf"), HTTP_ACCEPT="text/html")
         assert response["Content-Type"] == "application/json"
 
 
 class TestCors:
     def test_allows_only_the_configured_frontend_origin(self, api_client):
-        allowed = api_client.get(reverse("health-live"), HTTP_ORIGIN="http://localhost:5173")
+        allowed = api_client.get(reverse("auth-csrf"), HTTP_ORIGIN="http://localhost:5173")
         assert allowed["Access-Control-Allow-Origin"] == "http://localhost:5173"
         assert allowed["Access-Control-Allow-Credentials"] == "true"
 
-        denied = api_client.get(reverse("health-live"), HTTP_ORIGIN="https://evil.example")
+        denied = api_client.get(reverse("auth-csrf"), HTTP_ORIGIN="https://evil.example")
         assert "Access-Control-Allow-Origin" not in denied
 
 
