@@ -1,6 +1,12 @@
 import type { ChipProps } from '@mui/material/Chip';
 
-import type { FailureReason, RiskLevel, ShipmentStatus, VehicleType } from '../api/delivery';
+import type {
+  FailureReason,
+  OverrideReason,
+  RiskLevel,
+  ShipmentStatus,
+  VehicleType,
+} from '../api/delivery';
 
 export const STATUS_LABELS: Record<ShipmentStatus, string> = {
   pending: 'Pending',
@@ -53,3 +59,12 @@ export const RISK_LABELS: Record<RiskLevel, string> = {
 };
 
 export const RISK_COLORS = { low: 'success', medium: 'warning', high: 'error' } as const;
+
+export const OVERRIDE_REASON_LABELS: Record<OverrideReason, string> = {
+  knows_area: 'Rider knows the area or customer',
+  rider_nearby: 'Rider is already nearby',
+  customer_request: 'Customer or merchant request',
+  balance_workload: 'Balancing workload',
+  vehicle_fit: 'Vehicle suits the parcel',
+  other: 'Other',
+};

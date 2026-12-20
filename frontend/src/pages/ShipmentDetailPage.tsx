@@ -52,6 +52,7 @@ export function ShipmentDetailPage() {
     queryClient.setQueryData(['shipment', id], updated);
     void queryClient.invalidateQueries({ queryKey: ['shipments'] });
     void queryClient.invalidateQueries({ queryKey: ['riders'] });
+    void queryClient.invalidateQueries({ queryKey: ['recommendations'] });
   }
 
   const start = useMutation({ mutationFn: () => startDelivery(id), onSuccess: applyUpdate });
