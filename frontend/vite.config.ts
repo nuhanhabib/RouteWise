@@ -17,6 +17,13 @@ export default defineConfig(({ mode }) => {
         '/api': { target: apiTarget, changeOrigin: false },
       },
     },
+    // `vite preview` serves the production build; the end-to-end tests run against it.
+    preview: {
+      port: 4173,
+      proxy: {
+        '/api': { target: apiTarget, changeOrigin: false },
+      },
+    },
     build: {
       // Source maps are not published; they would expose the original source.
       sourcemap: false,
@@ -56,6 +63,7 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['./src/test/setup.ts'],
       css: false,
       restoreMocks: true,
+      exclude: ['e2e/**', 'node_modules/**'],
     },
   };
 });
