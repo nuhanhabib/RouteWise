@@ -2,9 +2,9 @@
 
 Dispatch and delivery-delay risk for courier companies in Dhaka.
 
-> **Status: Phase 2 of the build.** Accounts, roles, authentication, the audit log,
-> Dhaka delivery zones, riders, shipments and delivery attempts are in place. The
-> risk-scoring engine, ranked rider assignment and analytics arrive in later phases.
+> **Status: Phase 3 of the build.** Accounts, roles, authentication, the audit log,
+> Dhaka delivery zones, riders, shipments, delivery attempts and the delay-risk scoring
+> engine are in place. Ranked rider assignment and analytics arrive in later phases.
 
 ## The problem
 
@@ -65,6 +65,7 @@ backend/
   apps/accounts/     Organizations, users, roles, authentication endpoints
   apps/audit/        Append-only audit log
   apps/delivery/     Zones, riders, shipments, delivery attempts and their lifecycle
+  apps/risk/         Pure delay-risk engine and the code that feeds it real data
 frontend/
   src/api/           Fetch wrapper with in-memory token and silent refresh
   src/auth/          Auth context, route guards, role types
@@ -75,11 +76,60 @@ docker/              Local database bootstrap
 
 ## How the risk score works
 
-_The scoring engine is built in Phase 3._ It will be a pure, fully tested Python module
-that scores each shipment from 0 to 100 from explainable factors: distance, zone
-congestion by hour of day, the rider's current load, the rider's historical on-time
-rate, and how tight the promised delivery window is. Every score comes with a breakdown
-of how much each factor contributed, and the UI shows that breakdown.
+Every shipment that is still in progress (pending, assigned, out for delivery or failed)
+gets a delay-risk score from 0 to 100, recalculated each time it is viewed. Delivered and
+cancelled shipments are not scored.
+
+The engine lives in [`backend/apps/risk/engine.py`](backend/apps/risk/engine.py). It is a
+pure Python module with no database, framework or clock access, so it can be read and
+tested on its own, and a test fails if anyone adds such a dependency.
+
+Five factors each get an *intensity* between 0 (no risk) and 1 (maximum risk). Each has
+a fixed weight, and the weights add up to 100. A factor contributes intensity times weight
+points, and the score is the sum, so the breakdown shown in the UI always adds up to the
+score.
+
+| Factor            | Weight | No risk                                 | Full risk                                   |
+| ----------------- | -----: | --------------------------------------- | ------------------------------------------- |
+| Promised window   |     25 | 2 hours or more to spare after travel   | No time left, or already overdue            |
+| Zone congestion   |     25 | Empty roads                             | Drop-off zone at its worst hour             |
+| Distance          |     20 | 2 km or less                            | 20 km or more                               |
+| Rider history     |     15 | Every recent delivery on time           | Half or more of recent deliveries late      |
+| Rider load        |     15 | No other active shipments               | At the rider's maximum                      |
+
+How each factor is worked out:
+
+- **Promised window.** Expected travel time is distance divided by speed, plus 15
+  minutes for parking and hand-over. Speed is 25 km/h on empty roads, falling to 10 km/h
+  in gridlock. The spare time left after that drives the risk down linearly from full
+  (no spare time) to zero (two hours spare).
+- **Zone congestion.** A 24-hour traffic profile for Dhaka (morning peak around 9:00,
+  evening peak around 18:00) is multiplied by a factor for the drop-off zone, from 1.0
+  for Motijheel down to 0.6 for Uttara. The current Dhaka hour is used, since the score
+  describes the parcel as it would travel now.
+- **Distance.** Rises linearly between 2 km and 20 km.
+- **Rider history.** The rider's on-time rate over the last 60 days, where on time means
+  delivered at or before the promised time. Riders with little history are pulled toward
+  a typical 85% rate, as if they had ten extra deliveries at that rate, so one bad day
+  does not condemn a new rider.
+- **Rider load.** Active shipments (assigned or out for delivery) divided by the rider's
+  maximum.
+
+When no rider is assigned, the two rider factors assume a typical rider (half-full load,
+85% on time) and say so in their explanations.
+
+Levels: **low** below 35, **medium** 35 to 64, **high** 65 and above.
+
+Every factor returns a plain-English explanation, for example "Heavy traffic expected in
+Motijheel around 09:00." or "18 of 25 recent deliveries on time.", and the shipment page
+shows them as a breakdown with the largest contributors first.
+
+The rider statistics for a whole page of shipments are fetched in a single aggregate
+query, and tests pin the number of queries so this stays true.
+
+The congestion profile, zone factors and thresholds are reasoned estimates, not values
+fitted to real traffic data. They are named constants at the top of the engine so they
+can be tuned, or replaced by figures learned from delivery history later.
 
 ## Running locally with Docker
 
@@ -153,9 +203,9 @@ scan of the full git history.
 | GET         | `/api/riders/`           | any member           | Riders with current load; `?active=`, `?search=` |
 | POST        | `/api/riders/`           | dispatcher, admin    | Add a rider                               |
 | GET, PATCH  | `/api/riders/{id}/`      | read: any; edit: dispatcher, admin | View or edit a rider        |
-| GET         | `/api/shipments/`        | any member           | `?status=`, `?dropoff_zone=`, `?rider=`, `?search=`, `?ordering=` |
+| GET         | `/api/shipments/`        | any member           | Includes risk score and level; `?status=`, `?dropoff_zone=`, `?rider=`, `?search=`, `?ordering=` |
 | POST        | `/api/shipments/`        | dispatcher, admin    | Create; distance is estimated if omitted  |
-| GET         | `/api/shipments/{id}/`   | any member           | Detail with delivery attempts             |
+| GET         | `/api/shipments/{id}/`   | any member           | Detail with attempts and risk breakdown   |
 | POST        | `/api/shipments/{id}/assign/`   | dispatcher, admin | Assign or reassign a rider          |
 | POST        | `/api/shipments/{id}/start/`    | dispatcher, admin | Mark out for delivery               |
 | POST        | `/api/shipments/{id}/attempts/` | dispatcher, admin | Record a delivered or failed attempt |
@@ -297,7 +347,8 @@ deployment phase.
 - Signing in from two tabs at exactly the same moment can sign one of them out, because
   refresh tokens rotate on every use. The client already deduplicates refreshes within a
   tab.
-- Next phases: the risk-scoring engine;
-  rider assignment with logged overrides; analytics with Redis caching and CSV export;
+- Risk scores are computed on request rather than stored, so the shipment list cannot
+  yet be sorted or filtered by risk.
+- Next phases: ranked rider assignment with logged overrides; analytics with Redis caching and CSV export;
   the synthetic data seed; Playwright end-to-end tests; deployment; and a final security
   audit.
