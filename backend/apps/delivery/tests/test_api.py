@@ -265,3 +265,15 @@ class TestShipments:
 
     def test_zone_list_has_no_tenant_data(self, auth_client, viewer):
         assert Zone.objects.count() == len(auth_client(viewer).get(reverse("zone-list")).json())
+
+
+def test_clients_can_request_larger_pages_up_to_a_cap(auth_client, org_a, make_user, make_rider):
+    viewer = make_user(org_a, role=Role.VIEWER)
+    for _ in range(30):
+        make_rider(org_a)
+    client = auth_client(viewer)
+    assert len(client.get(reverse("rider-list"), {"page_size": 100}).json()["results"]) == 30
+    assert len(client.get(reverse("rider-list")).json()["results"]) == 25
+    for _ in range(80):
+        make_rider(org_a)
+    assert len(client.get(reverse("rider-list"), {"page_size": 500}).json()["results"]) == 100
