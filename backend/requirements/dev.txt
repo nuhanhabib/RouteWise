@@ -3,7 +3,6 @@
 pytest==9.2.0
 pytest-django==4.14.0
 pytest-cov==7.1.0
-factory-boy==3.3.3
 ruff==0.17.8
 mypy==2.4.1
 django-stubs[compatible-mypy]==6.1.3
