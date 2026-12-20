@@ -39,6 +39,8 @@ Thumbs.db
 *.bak
 *.orig
 *.sql
+# Hand-written setup scripts are fine; dumps are not.
+!docs/*.sql
 *.dump
 *.rdb
 *.sqlite3
