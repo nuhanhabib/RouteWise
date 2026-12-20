@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, types, tests, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: routewise
+          POSTGRES_PASSWORD: routewise
+          POSTGRES_DB: routewise
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U routewise"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DATABASE_URL: postgres://routewise:routewise@localhost:5432/routewise
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements/*.txt
+      - name: Install dependencies
+        run: pip install -r requirements/dev.txt
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Type-check
+        run: mypy .
+      - name: Check for missing migrations
+        run: python manage.py makemigrations --check --dry-run
+      - name: Test
+        run: pytest --cov --cov-report=term-missing
+      - name: Django deployment checks against production settings
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DJANGO_SECRET_KEY: ci-only-placeholder-key-that-is-long-enough-to-pass-the-check-000
+          DJANGO_ALLOWED_HOSTS: api.example.com
+          FRONTEND_ORIGIN: https://app.example.com
+        run: python manage.py check --deploy --fail-level WARNING
+      - name: Audit dependencies for known vulnerabilities
+        run: pip-audit -r requirements/dev.txt
+
+  frontend:
+    name: Frontend (lint, types, tests, build, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: |
+          npm run lint
+          npm run format:check
+      - name: Type-check
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Ensure no source maps are published
+        run: |
+          if find dist -name '*.map' | grep -q .; then
+            echo "Source maps found in dist/" && exit 1
+          fi
+      - name: Audit dependencies (fail on high or critical)
+        run: npm audit --audit-level=high
+
+  secrets:
+    name: Secret scan (full history)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf gitleaks.tar.gz gitleaks
+      - name: Scan every commit
+        run: ./gitleaks git --redact --verbose --exit-code 1 .
