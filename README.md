@@ -2,10 +2,10 @@
 
 Dispatch and delivery-delay risk for courier companies in Dhaka.
 
-> **Status: Phase 5 of the build.** Accounts, roles, authentication, the audit log,
-> Dhaka delivery zones, riders, shipments, delivery attempts, the delay-risk scoring
-> engine, ranked rider assignment with logged overrides, and analytics with CSV export
-> are in place. The synthetic data seed, end-to-end tests and deployment come next.
+> **Status: Phase 6 of the build.** All features are in place: accounts and roles,
+> the audit log, Dhaka zones, riders, shipments, the delay-risk engine, ranked rider
+> assignment with logged overrides, analytics with CSV export, a synthetic data seed and
+> end-to-end tests. Deployment and a final security audit come next.
 
 ## The problem
 
@@ -18,9 +18,10 @@ rather than after.
 
 ## Data notice
 
-**All data used with this project is synthetic.** The seed script (added in a later
-phase) generates fictional shipments, riders and delivery attempts with plausible Dhaka
-traffic patterns. No real customer, rider or company data is included or required.
+**All data used with this project is synthetic.** The `seed_demo` command invents every
+rider, recipient, phone number, address and delivery outcome. No real customer, rider
+or company data is included or required. The seeded organization's name ends in
+"(synthetic data)" so it is never mistaken for a real company.
 
 ## Screenshots
 
@@ -224,8 +225,14 @@ make up          # or: docker compose up -d --build
 make demo-org    # creates one admin, one dispatcher and one viewer
 ```
 
-`make demo-org` prints the three generated passwords once. Then open
-<http://localhost:5173> and sign in.
+`make demo-org` creates an empty organization. For one full of history, seed it instead:
+
+```bash
+make seed        # or: docker compose exec backend python manage.py seed_demo
+```
+
+Either command prints three sign-ins (admin, dispatcher, viewer) and their generated
+passwords once. Then open <http://localhost:5173> and sign in.
 
 | Service  | URL                              | Notes                                   |
 | -------- | -------------------------------- | --------------------------------------- |
@@ -236,6 +243,36 @@ make demo-org    # creates one admin, one dispatcher and one viewer
 
 All published ports are bound to `127.0.0.1`, so nothing in the stack is reachable from
 other machines on your network.
+
+## Synthetic data
+
+`python manage.py seed_demo` creates a new organization with 40 riders and 5,000
+shipments over the last 60 days, in about two seconds. It is seeded, so the same options
+always produce the same data. Options: `--shipments`, `--days`, `--riders`, `--seed`,
+`--slug`, and `--password-env NAME` to set all three demo passwords from an environment
+variable (used by the end-to-end tests). It refuses to touch an organization that already
+exists.
+
+The generator ([`backend/apps/delivery/synthetic.py`](backend/apps/delivery/synthetic.py))
+aims for plausible Dhaka patterns rather than precise ones:
+
+- Orders cluster in late morning and early evening, arrive between 07:00 and midnight,
+  and drop on Fridays, the main weekly holiday, when traffic is also lighter.
+- Drop-offs favour dense residential areas; pickups come from merchant hubs (Tejgaon,
+  Motijheel, Gulshan, Mirpur, Dhanmondi).
+- Each rider has a hidden reliability. A parcel is more likely to be late with heavier
+  traffic at its promised hour (using the risk engine's congestion profile, squared,
+  because gridlock costs far more than moderate traffic), a longer route, a less reliable
+  rider or a tight window.
+- Some late parcels get a failed attempt first, with a reason that fits the hour; about
+  4% fail outright and 2% are cancelled. About 12% of assignments are overrides.
+- A batch of open shipments is promised later today, so dispatch screens have work.
+
+The default run comes out at about 72% on time, with late parcels averaging about 45
+minutes late. Rush hours (08:00 to 09:00, 17:00 to 18:00) are close to 40% late against
+about 22% at midday. The old city and business districts fare worst, Uttara and
+Bashundhara best. Tests pin these properties so changes to the generator cannot quietly
+make the data implausible.
 
 ## Running the tests
 
@@ -260,7 +297,24 @@ npm ci
 npm test
 ```
 
-CI runs all of this on every push and pull request, plus `pip-audit`, `npm audit`, a
+End-to-end tests drive Chromium through four flows against the real API and the
+production build: a dispatcher taking a shipment from creation to delivery; an override
+that needs a reason and shows up in the admin's audit log; a viewer who can read
+everything, export CSV, but is refused (in the UI and by the API) when trying to write;
+and a session that survives a reload, keeps its refresh token out of reach of scripts,
+and ends on sign-out.
+
+```bash
+cd frontend
+npx playwright install chromium   # first time only
+npm run test:e2e                  # starts Django and `vite preview` itself
+```
+
+They need Postgres and Redis on localhost (set `DATABASE_URL` and `REDIS_URL`) and seed a
+fresh organization named `e2e-<timestamp>` on every run, so they never depend on old
+data.
+
+CI runs all of this on every push and pull request, including the end-to-end tests, plus `pip-audit`, `npm audit`, a
 production-settings `check --deploy`, a source-map check on the build, and a gitleaks
 scan of the full git history.
 
@@ -438,5 +492,5 @@ deployment phase.
   yet be sorted or filtered by risk.
 - Analytics count only what the app records. A parcel delivered late without a failed
   attempt has no recorded reason, so it does not appear in "Top delay reasons".
-- Next phases: the synthetic data seed; Playwright end-to-end tests; deployment; and a final security
-  audit.
+- Seeded history has no audit log entries; the audit log starts with real activity.
+- Next phases: deployment and a final security audit.
