@@ -37,6 +37,7 @@ describe('ShipmentDetailPage', () => {
 
     expect(await screen.findByText('Nusrat Jahan')).toBeVisible();
     expect(screen.queryByRole('button', { name: /start delivery|assign|cancel/i })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Delay risk' })).toBeVisible();
   });
 
   it('requires a reason for a failed attempt', async () => {
@@ -68,5 +69,21 @@ describe('ShipmentDetailPage', () => {
     });
     renderApp('/shipments/999');
     expect(await screen.findByText('Page not found')).toBeVisible();
+  });
+});
+
+describe('ShipmentDetailPage risk card', () => {
+  it('is hidden once the shipment is delivered', async () => {
+    mockApi({
+      'GET /api/auth/csrf/': csrfOk,
+      'POST /api/auth/refresh/': signedInAs(VIEWER),
+      'GET /api/shipments/42/': () => ({
+        status: 200,
+        body: { ...SHIPMENT, status: 'delivered', risk: null },
+      }),
+    });
+    renderApp('/shipments/42');
+    expect(await screen.findByText('Nusrat Jahan')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Delay risk' })).toBeNull();
   });
 });

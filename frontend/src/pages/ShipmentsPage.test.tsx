@@ -22,6 +22,7 @@ describe('ShipmentsPage', () => {
     expect(within(table).getByText('RW-ABCD2345')).toBeVisible();
     expect(within(table).getByText('Gulshan to Dhanmondi')).toBeVisible();
     expect(within(table).getByText('Assigned')).toBeVisible();
+    expect(within(table).getByLabelText('Delay risk medium, 58 out of 100')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'New shipment' })).not.toBeInTheDocument();
   });
 
