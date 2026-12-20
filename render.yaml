@@ -1,0 +1,46 @@
+# Render Blueprint for the RouteWise API. See docs/deployment.md for the full walkthrough.
+# Values marked "sync: false" are secrets or deployment-specific: Render asks for them
+# when the Blueprint is first applied, and they are never stored in this file.
+services:
+  - type: web
+    name: routewise-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /api/health/
+    autoDeploy: true
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_SECRET_KEY
+        sync: false # At least 50 random characters; see docs/deployment.md.
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false # e.g. routewise-api.onrender.com
+      - key: FRONTEND_ORIGIN
+        sync: false # e.g. https://routewise.vercel.app
+      - key: DATABASE_URL
+        sync: false # Neon, as the least-privilege routewise_app role
+      - key: DATABASE_MIGRATION_URL
+        sync: false # Neon, as the owner role; used only to run migrations
+      - key: REDIS_URL
+        sync: false # Upstash, rediss://...
+      - key: NUM_PROXIES
+        value: "1"
+      - key: WEB_CONCURRENCY
+        value: "2"
+
+  # Optional background worker for scheduled clean-up. Render charges for workers, and
+  # nothing users see depends on it, so it is left out of the free setup. To enable it,
+  # uncomment this block and give it the same environment as the web service (without
+  # DATABASE_MIGRATION_URL).
+  #
+  # - type: worker
+  #   name: routewise-worker
+  #   runtime: docker
+  #   plan: starter
+  #   region: singapore
+  #   dockerContext: ./backend
+  #   dockerfilePath: ./backend/Dockerfile
+  #   dockerCommand: scripts/start-worker.sh

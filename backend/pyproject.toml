@@ -46,7 +46,7 @@ module = ["*.tests.*", "conftest"]
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-module = ["environ.*", "factory.*"]
+module = ["environ.*"]
 ignore_missing_imports = true
 
 [tool.django-stubs]

@@ -1,5 +1,28 @@
+import { readFileSync } from 'node:fs';
+
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+
+interface VercelConfig {
+  headers: { source: string; headers: { key: string; value: string }[] }[];
+}
+
+/**
+ * The security headers Vercel serves in production, read from vercel.json so `vite
+ * preview` (and the end-to-end tests that run against it) enforce exactly the same
+ * Content-Security-Policy. Local HTTP cannot honour these two, so they are left out.
+ */
+function productionHeaders(): Record<string, string> {
+  const config = JSON.parse(
+    readFileSync(new URL('./vercel.json', import.meta.url), 'utf8'),
+  ) as VercelConfig;
+  const global = config.headers.find((rule) => rule.source === '/(.*)')?.headers ?? [];
+  return Object.fromEntries(
+    global
+      .filter(({ key }) => key !== 'Strict-Transport-Security')
+      .map(({ key, value }) => [key, value.replace('; upgrade-insecure-requests', '')]),
+  );
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -20,6 +43,7 @@ export default defineConfig(({ mode }) => {
     // `vite preview` serves the production build; the end-to-end tests run against it.
     preview: {
       port: 4173,
+      headers: productionHeaders(),
       proxy: {
         '/api': { target: apiTarget, changeOrigin: false },
       },

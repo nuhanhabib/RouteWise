@@ -13,7 +13,7 @@ test('a dispatcher takes a shipment from creation to delivery', async ({ page })
 
   await page.getByRole('button', { name: 'Assign rider' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Recommended')).toBeVisible();
+  await expect(dialog.getByText('Recommended', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Assign recommended rider' }).click();
   await expect(page.getByText('Assigned', { exact: true })).toBeVisible();
 

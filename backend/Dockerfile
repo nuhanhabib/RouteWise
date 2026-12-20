@@ -34,7 +34,10 @@ RUN DJANGO_SECRET_KEY=build-only-placeholder-value-that-is-long-enough-for-check
     REDIS_URL=redis://localhost:6379/0 \
     python manage.py collectstatic --noinput
 
+RUN chmod 0555 scripts/*.sh
+
 USER app
 EXPOSE 8000
 
-CMD ["sh", "-c", "gunicorn config.wsgi:application --bind 0.0.0.0:${PORT} --workers ${WEB_CONCURRENCY:-2} --access-logfile - --forwarded-allow-ips='*'"]
+# The worker service overrides this with scripts/start-worker.sh.
+CMD ["scripts/start-web.sh"]
