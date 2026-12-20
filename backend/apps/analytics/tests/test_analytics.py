@@ -342,17 +342,12 @@ class TestExport:
         assert row["minutes_late"] == "25"
         assert row["delivered_at"].endswith("+06:00")
 
-    def test_neutralises_spreadsheet_formulas(self, auth_client, org_a, make_user, make_shipment):
+    def test_neutralises_spreadsheet_formulas(
+        self, auth_client, org_a, make_user, make_rider, make_shipment
+    ):
         viewer = make_user(org_a, role=Role.VIEWER)
         make_shipment(org_a, promised_by=dhaka(1, 11))
-        from apps.delivery.models import Rider
-
-        evil = Rider.objects.create(
-            organization=org_a,
-            full_name='=HYPERLINK("http://x")',
-            phone="01700000009",
-            home_zone=Zone.objects.first(),
-        )
+        evil = make_rider(org_a, full_name='=HYPERLINK("http://x")')
         make_shipment(org_a, rider=evil, promised_by=dhaka(1, 12))
 
         _, rows = self._download(auth_client(viewer))
