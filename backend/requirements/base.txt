@@ -1,0 +1,15 @@
+# Runtime dependencies. Pinned exactly; update deliberately and re-run pip-audit.
+Django==5.2.20
+djangorestframework==3.18.3
+djangorestframework-simplejwt==5.5.1
+django-environ==0.14.0
+django-cors-headers==4.9.0
+django-redis==7.0.0
+redis==8.2.1
+celery==5.7.0
+psycopg[binary]==3.3.10
+argon2-cffi==25.1.0
+gunicorn==27.0.1
+whitenoise==6.12.0
+# Makes generic admin and form classes subscriptable at runtime for type checking.
+django-stubs-ext==6.1.3
