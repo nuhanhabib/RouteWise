@@ -115,3 +115,50 @@ class TestProductionSettings:
 def test_admin_pages_get_a_csp_that_allows_their_own_assets(client):
     response = client.get("/admin/login/")
     assert "default-src 'self'" in response["Content-Security-Policy"]
+
+
+class TestAuditEvidence:
+    """Checks that back specific items in docs/security-audit.md."""
+
+    def test_production_hashes_passwords_with_argon2(self):
+        from config.settings import base
+
+        assert base.PASSWORD_HASHERS[0] == "django.contrib.auth.hashers.Argon2PasswordHasher"
+
+    def test_argon2_hash_format(self, settings):
+        from django.contrib.auth.hashers import make_password
+
+        settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.Argon2PasswordHasher"]
+        assert make_password("correct-horse-battery-42").startswith("argon2$argon2id$")
+
+    @pytest.mark.django_db
+    def test_write_requests_are_rate_limited_but_reads_are_not(
+        self, auth_client, org_a, make_user, monkeypatch
+    ):
+        from rest_framework.throttling import SimpleRateThrottle
+
+        from apps.accounts.models import Role
+
+        monkeypatch.setattr(
+            SimpleRateThrottle,
+            "THROTTLE_RATES",
+            {**SimpleRateThrottle.THROTTLE_RATES, "writes": "2/min"},
+        )
+        admin = make_user(org_a, role=Role.ADMIN)
+        client = auth_client(admin)
+        url = reverse("user-detail", args=[admin.pk])
+
+        statuses = [
+            client.patch(url, {"full_name": f"Name {n}"}, format="json").status_code
+            for n in range(3)
+        ]
+        assert statuses == [200, 200, 429]
+        assert all(client.get(url).status_code == 200 for _ in range(5))
+
+    @pytest.mark.parametrize(
+        "path", ["/.git/config", "/.env", "/manage.py", "/static/../manage.py", "/backup.sql"]
+    )
+    def test_sensitive_paths_are_never_served(self, client, path):
+        response = client.get(path)
+        assert response.status_code == 404
+        assert response["Content-Type"] == "application/json"
