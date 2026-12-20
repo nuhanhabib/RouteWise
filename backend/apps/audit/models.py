@@ -15,6 +15,7 @@ class AuditAction(models.TextChoices):
     RIDER_UPDATED = "rider.updated", "Rider updated"
     SHIPMENT_CREATED = "shipment.created", "Shipment created"
     SHIPMENT_ASSIGNED = "shipment.assigned", "Rider assigned"
+    ASSIGNMENT_OVERRIDDEN = "shipment.assignment_overridden", "Recommendation overridden"
     SHIPMENT_STATUS_CHANGED = "shipment.status_changed", "Shipment status changed"
     SHIPMENT_ATTEMPT_RECORDED = "shipment.attempt_recorded", "Delivery attempt recorded"
 

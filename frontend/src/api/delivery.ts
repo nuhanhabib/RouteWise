@@ -187,8 +187,43 @@ export const getShipment = (id: number, signal?: AbortSignal) =>
 export const createShipment = (input: ShipmentInput) =>
   apiRequest<ShipmentDetail>('/shipments/', { method: 'POST', body: input });
 
-export const assignRider = (id: number, rider: number) =>
-  apiRequest<ShipmentDetail>(`/shipments/${id}/assign/`, { method: 'POST', body: { rider } });
+export type OverrideReason =
+  'knows_area' | 'rider_nearby' | 'customer_request' | 'balance_workload' | 'vehicle_fit' | 'other';
+
+export interface RankComponent {
+  key: 'risk' | 'proximity' | 'capacity';
+  label: string;
+  weight: number;
+  points: number;
+  explanation: string;
+}
+
+export interface RankedRider {
+  rank: number;
+  recommended: boolean;
+  rider: RiderRef;
+  home_zone: string;
+  score: number;
+  projected_risk: RiskSummary;
+  components: RankComponent[];
+}
+
+export interface Recommendations {
+  unavailable: number;
+  riders: RankedRider[];
+}
+
+export interface AssignInput {
+  rider: number;
+  override_reason?: OverrideReason;
+  override_note?: string;
+}
+
+export const getRecommendations = (id: number, signal?: AbortSignal) =>
+  apiRequest<Recommendations>(`/shipments/${id}/recommendations/`, { signal });
+
+export const assignRider = (id: number, input: AssignInput) =>
+  apiRequest<ShipmentDetail>(`/shipments/${id}/assign/`, { method: 'POST', body: input });
 
 export const startDelivery = (id: number) =>
   apiRequest<ShipmentDetail>(`/shipments/${id}/start/`, { method: 'POST' });
