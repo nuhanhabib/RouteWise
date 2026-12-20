@@ -227,17 +227,6 @@ class ShipmentCreateSerializer(serializers.Serializer[None]):
         return value
 
 
-class AssignRiderSerializer(serializers.Serializer[None]):
-    rider = serializers.PrimaryKeyRelatedField(queryset=Rider.objects.none())
-
-    def __init__(self, *args: Any, organization_id: int, **kwargs: Any):
-        super().__init__(*args, **kwargs)
-        # Only this organization's riders are valid choices; any other ID reads as
-        # "does not exist", so the response reveals nothing about other tenants.
-        rider_field = self.fields["rider"]
-        rider_field.queryset = Rider.objects.filter(organization_id=organization_id)  # type: ignore[attr-defined]
-
-
 class AttemptCreateSerializer(serializers.Serializer[None]):
     outcome = serializers.ChoiceField(choices=AttemptOutcome.choices)
     failure_reason = serializers.ChoiceField(

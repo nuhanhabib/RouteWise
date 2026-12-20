@@ -7,6 +7,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
+from apps.assignment import services as assignment
+from apps.assignment.serializers import AssignSerializer, serialize_ranking
 from apps.core.mixins import OrganizationScopedMixin, organization_id_of
 from apps.core.permissions import IsOrganizationMember, ReadOnlyOrDispatcher, current_member
 from apps.risk import services as risk
@@ -14,7 +16,6 @@ from apps.risk import services as risk
 from . import services
 from .models import DeliveryAttempt, Rider, Shipment, ShipmentStatus, Zone
 from .serializers import (
-    AssignRiderSerializer,
     AttemptCreateSerializer,
     AttemptSerializer,
     RiderSerializer,
@@ -128,6 +129,8 @@ class ShipmentViewSet(
         queryset = super().get_queryset()
         if self.action == "list":
             return self._filter(queryset)
+        if self.action == "recommendations":
+            return queryset  # Zones are already joined; attempts are not needed.
         return self._with_detail_relations(queryset)
 
     @staticmethod
@@ -175,18 +178,23 @@ class ShipmentViewSet(
         )
         return Response(self._detail(shipment.pk), status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=["get"])
+    def recommendations(self, request: Request, pk: str | None = None) -> Response:
+        """Active riders ranked for this shipment, best first, with the reasons."""
+        ranking = assignment.recommend(self.get_object())
+        return Response(serialize_ranking(ranking))
+
     @action(detail=True, methods=["post"])
     def assign(self, request: Request, pk: str | None = None) -> Response:
+        """Assign a rider. Choosing anyone but the top recommendation needs a reason."""
         shipment = self.get_object()
-        serializer = AssignRiderSerializer(
-            data=request.data, organization_id=shipment.organization_id
-        )
+        serializer = AssignSerializer(data=request.data, organization_id=shipment.organization_id)
         serializer.is_valid(raise_exception=True)
-        services.assign_rider(
+        assignment.assign(
             shipment=shipment,
-            rider=serializer.validated_data["rider"],
             actor=current_member(request),
             request=request._request,
+            **serializer.validated_data,
         )
         return Response(self._detail(shipment.pk))
 
