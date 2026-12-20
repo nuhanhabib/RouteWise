@@ -1,3 +1,4 @@
+import BarChartOutlined from '@mui/icons-material/BarChartOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import GroupOutlined from '@mui/icons-material/GroupOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
@@ -37,6 +38,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Overview', icon: <DashboardOutlined /> },
   { to: '/shipments', label: 'Shipments', icon: <LocalShippingOutlined /> },
   { to: '/riders', label: 'Riders', icon: <TwoWheelerOutlined /> },
+  { to: '/analytics', label: 'Analytics', icon: <BarChartOutlined /> },
   { to: '/team', label: 'Team', icon: <GroupOutlined />, roles: ['admin'] },
   { to: '/audit-log', label: 'Audit log', icon: <HistoryOutlined />, roles: ['admin'] },
 ];

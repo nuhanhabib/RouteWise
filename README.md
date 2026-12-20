@@ -2,10 +2,10 @@
 
 Dispatch and delivery-delay risk for courier companies in Dhaka.
 
-> **Status: Phase 4 of the build.** Accounts, roles, authentication, the audit log,
+> **Status: Phase 5 of the build.** Accounts, roles, authentication, the audit log,
 > Dhaka delivery zones, riders, shipments, delivery attempts, the delay-risk scoring
-> engine and ranked rider assignment with logged overrides are in place. Analytics
-> arrive in a later phase.
+> engine, ranked rider assignment with logged overrides, and analytics with CSV export
+> are in place. The synthetic data seed, end-to-end tests and deployment come next.
 
 ## The problem
 
@@ -68,6 +68,7 @@ backend/
   apps/delivery/     Zones, riders, shipments, delivery attempts and their lifecycle
   apps/risk/         Pure delay-risk engine and the code that feeds it real data
   apps/assignment/   Pure rider ranking, recommendations and the assignment decision log
+  apps/analytics/    Cached performance aggregates and streamed CSV export
 frontend/
   src/api/           Fetch wrapper with in-memory token and silent refresh
   src/auth/          Auth context, route guards, role types
@@ -170,6 +171,46 @@ names both riders and the reason. Keeping accepted decisions too makes it possib
 measure how often dispatchers disagree with the ranking, and whether overrides deliver
 later or earlier.
 
+## Analytics
+
+The Analytics page, open to every member, covers the last 7, 30 or 90 days:
+
+- **Headline figures:** on-time rate, deliveries, average delay, failed attempts and how
+  often dispatchers overrode the recommended rider.
+- **On-time rate by day**, with days that had no deliveries shown as gaps rather than 0%.
+- **Late deliveries by zone**, worst first, with average delay in the tooltip.
+- **Late rate by zone and hour** as a heatmap. It is a real HTML table, so screen readers
+  get every number. Cells with fewer than five deliveries are hatched, so a single late
+  parcel does not read as a 100% problem hour.
+- **Top delay reasons** from failed delivery attempts.
+- **Recommendations versus overrides:** the on-time rate of shipments whose rider was
+  recommended compared with those where a dispatcher overrode the ranking.
+
+Definitions: a delivery is *on time* if delivered at or before its promised time.
+*Average delay* covers late deliveries only; averaging over everything would mostly
+repeat the on-time rate. Days and hours are Dhaka time.
+
+**Efficient queries.** Every figure is a grouped aggregate computed by Postgres, so the
+summary always takes ten queries however much data there is (a test enforces this).
+Two indexes support the range scans: shipments by organization, status and delivery time,
+and by organization and promised time.
+
+**Caching with invalidation.** The summary is cached in Redis per organization and date
+range. Each organization has a version number in the cache key. Recording an attempt,
+changing a shipment's status or assigning a rider bumps that organization's version
+after the database transaction commits, which makes every older cached result
+unreachable at once. Bumping only after the commit prevents another request from caching
+numbers that are about to be rolled back. Results also expire after 15 minutes, because
+"the last 30 days" moves even when nothing is written.
+
+**CSV export.** "Export CSV" downloads every shipment promised in the period, with zones,
+rider, Dhaka-time timestamps, minutes late and attempt counts. Rows are streamed from a
+single query, so large exports do not load into memory. Cells that start with `=`, `+`,
+`-` or `@` are prefixed with an apostrophe so spreadsheet apps cannot run them as
+formulas. Exports are limited to 10 per user per minute.
+
+The charting library is only downloaded when someone opens the Analytics page.
+
 ## Running locally with Docker
 
 Requirements: Docker with the Compose plugin.
@@ -246,6 +287,8 @@ scan of the full git history.
 | POST        | `/api/shipments/`        | dispatcher, admin    | Create; distance is estimated if omitted  |
 | GET         | `/api/shipments/{id}/`   | any member           | Detail with attempts and risk breakdown   |
 | GET         | `/api/shipments/{id}/recommendations/` | any member | Ranked riders with explanations |
+| GET         | `/api/analytics/summary/` | any member          | Performance for `?from=` to `?to=` (YYYY-MM-DD, default last 30 days, at most 366) |
+| GET         | `/api/analytics/export/`  | any member (10/min) | The same period's shipments as streamed CSV |
 | POST        | `/api/shipments/{id}/assign/`   | dispatcher, admin | Assign; `override_reason` required unless choosing the top rider |
 | POST        | `/api/shipments/{id}/start/`    | dispatcher, admin | Mark out for delivery               |
 | POST        | `/api/shipments/{id}/attempts/` | dispatcher, admin | Record a delivered or failed attempt |
@@ -366,6 +409,7 @@ phase):
 | `THROTTLE_LOGIN_EMAIL`     | no               | `5/min`             | Sign-in attempts per account                                            |
 | `THROTTLE_TOKEN_REFRESH`   | no               | `30/min`            | Refresh and sign-out calls per IP                                       |
 | `THROTTLE_WRITES`          | no               | `120/min`           | Write requests per user                                                 |
+| `THROTTLE_EXPORTS`         | no               | `10/min`            | CSV exports per user                                                    |
 | `SECURE_HSTS_SECONDS`      | no               | `31536000`          | HSTS max-age in production                                              |
 | `SECURE_HSTS_PRELOAD`      | no               | `false`             | Opt in only once the domain is final                                    |
 | `POSTGRES_PASSWORD`        | Compose only     |                     | Superuser password for the local database container                     |
@@ -392,6 +436,7 @@ deployment phase.
   tab.
 - Risk scores are computed on request rather than stored, so the shipment list cannot
   yet be sorted or filtered by risk.
-- Next phases: analytics with Redis caching and CSV export;
-  the synthetic data seed; Playwright end-to-end tests; deployment; and a final security
+- Analytics count only what the app records. A parcel delivered late without a failed
+  attempt has no recorded reason, so it does not appear in "Top delay reasons".
+- Next phases: the synthetic data seed; Playwright end-to-end tests; deployment; and a final security
   audit.

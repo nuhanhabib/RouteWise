@@ -27,6 +27,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts.models import Organization, User
 from apps.audit.models import AuditAction
 from apps.audit.services import record_event
+from apps.core import cache_versions
 
 from .geo import estimate_road_distance_km
 from .models import (
@@ -247,6 +248,7 @@ def record_attempt(
 
         if shipment.rider is None:  # Prevented by a database constraint; fail closed anyway.
             raise InvalidTransition({"status": ["Shipment has no rider."]})
+        cache_versions.bump("analytics", shipment.organization_id)
         attempt = DeliveryAttempt.objects.create(
             organization_id=shipment.organization_id,
             shipment=shipment,
@@ -291,6 +293,8 @@ def _change_status(
     shipment: Shipment, status: ShipmentStatus, actor: User, request: HttpRequest | None
 ) -> None:
     previous = shipment.status
+    # Delivered, failed and cancelled shipments all feed the analytics aggregates.
+    cache_versions.bump("analytics", shipment.organization_id)
     shipment.status = status
     shipment.save(update_fields=["status", "delivered_at", "updated_at"])
     record_event(

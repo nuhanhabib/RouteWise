@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts.models import User
 from apps.audit.models import AuditAction
 from apps.audit.services import record_event
+from apps.core import cache_versions
 from apps.delivery import services as delivery
 from apps.delivery.models import Rider, Shipment, ShipmentStatus
 from apps.risk.services import build_inputs, rider_snapshots
@@ -98,6 +99,7 @@ def assign(
         shipment = delivery.assign_rider(
             shipment=shipment, rider=rider, actor=actor, request=request
         )
+        cache_versions.bump("analytics", shipment.organization_id)
         AssignmentDecision.objects.create(
             organization_id=shipment.organization_id,
             shipment=shipment,

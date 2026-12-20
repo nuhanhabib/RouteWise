@@ -135,6 +135,9 @@ class Shipment(models.Model):
             models.Index(fields=["organization", "-created_at"]),
             models.Index(fields=["organization", "dropoff_zone"]),
             models.Index(fields=["rider", "status"]),
+            # Analytics scan delivered shipments by delivery time, exports by promise time.
+            models.Index(fields=["organization", "status", "delivered_at"]),
+            models.Index(fields=["organization", "promised_by"]),
         ]
 
     def __str__(self) -> str:

@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.delivery",
     "apps.risk",
     "apps.assignment",
+    "apps.analytics",
 ]
 
 MIDDLEWARE = [
@@ -140,6 +141,7 @@ REST_FRAMEWORK = {
         "login_ip": env("THROTTLE_LOGIN_IP", default="20/min"),
         "login_email": env("THROTTLE_LOGIN_EMAIL", default="5/min"),
         "token_refresh": env("THROTTLE_TOKEN_REFRESH", default="30/min"),
+        "exports": env("THROTTLE_EXPORTS", default="10/min"),
     },
     # Number of trusted reverse proxies in front of the app. Used to read the real
     # client IP from X-Forwarded-For for rate limiting and audit logs. Setting this
