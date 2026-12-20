@@ -2,9 +2,9 @@
 
 Dispatch and delivery-delay risk for courier companies in Dhaka.
 
-> **Status: Phase 1 of the build.** Accounts, organizations, roles, authentication, the
-> audit log, the local development stack and CI are in place. Shipments, riders, the
-> risk-scoring engine, rider assignment and analytics arrive in later phases.
+> **Status: Phase 2 of the build.** Accounts, roles, authentication, the audit log,
+> Dhaka delivery zones, riders, shipments and delivery attempts are in place. The
+> risk-scoring engine, ranked rider assignment and analytics arrive in later phases.
 
 ## The problem
 
@@ -64,6 +64,7 @@ backend/
   apps/core/         Shared plumbing: permissions, tenant scoping, rate limits, headers
   apps/accounts/     Organizations, users, roles, authentication endpoints
   apps/audit/        Append-only audit log
+  apps/delivery/     Zones, riders, shipments, delivery attempts and their lifecycle
 frontend/
   src/api/           Fetch wrapper with in-memory token and silent refresh
   src/auth/          Auth context, route guards, role types
@@ -133,7 +134,7 @@ CI runs all of this on every push and pull request, plus `pip-audit`, `npm audit
 production-settings `check --deploy`, a source-map check on the build, and a gitleaks
 scan of the full git history.
 
-## API overview (Phase 1)
+## API overview
 
 | Method      | Path                     | Who                  | Purpose                                   |
 | ----------- | ------------------------ | -------------------- | ----------------------------------------- |
@@ -148,6 +149,19 @@ scan of the full git history.
 | GET, POST   | `/api/users/`            | admin                | List or add members                       |
 | GET, PATCH  | `/api/users/{id}/`       | admin                | View or change name, role, active status  |
 | GET         | `/api/audit-logs/`       | admin                | Audit trail, filter with `?action=`       |
+| GET         | `/api/zones/`            | any member           | Dhaka delivery zones                      |
+| GET         | `/api/riders/`           | any member           | Riders with current load; `?active=`, `?search=` |
+| POST        | `/api/riders/`           | dispatcher, admin    | Add a rider                               |
+| GET, PATCH  | `/api/riders/{id}/`      | read: any; edit: dispatcher, admin | View or edit a rider        |
+| GET         | `/api/shipments/`        | any member           | `?status=`, `?dropoff_zone=`, `?rider=`, `?search=`, `?ordering=` |
+| POST        | `/api/shipments/`        | dispatcher, admin    | Create; distance is estimated if omitted  |
+| GET         | `/api/shipments/{id}/`   | any member           | Detail with delivery attempts             |
+| POST        | `/api/shipments/{id}/assign/`   | dispatcher, admin | Assign or reassign a rider          |
+| POST        | `/api/shipments/{id}/start/`    | dispatcher, admin | Mark out for delivery               |
+| POST        | `/api/shipments/{id}/attempts/` | dispatcher, admin | Record a delivered or failed attempt |
+| POST        | `/api/shipments/{id}/cancel/`   | dispatcher, admin | Cancel                              |
+
+List endpoints return 25 rows per page; clients may pass `?page_size=` up to 100.
 
 ## Design decisions
 
@@ -180,6 +194,24 @@ per account (with the email hashed in the cache key). The per-IP limit applies e
 the request carries a valid token, so an attacker with their own account cannot use it
 to bypass the limit while guessing someone else's password. Write requests are limited
 per user. Counters live in Redis, so limits hold across multiple app processes.
+
+**Zones are shared reference data.** Gulshan is the same place for every courier
+company, so the twelve Dhaka zones are one shared table loaded by a data migration,
+readable by everyone and editable by no one through the API. Riders, shipments and
+attempts are tenant data and carry an organization. Attempts copy their shipment's
+organization so they can be scoped and aggregated without a join.
+
+**An explicit shipment lifecycle.** A shipment moves pending, assigned, out for
+delivery, then delivered or failed; failed shipments can be reassigned and retried, and
+anything not yet out for delivery can be cancelled. The rules live in one service
+module, the frontend mirrors them only to decide which buttons to show, and a database
+constraint guarantees that any shipment past "pending" has a rider. Assigning a rider
+locks their row and checks their capacity, so two dispatchers cannot overload the same
+rider at the same moment.
+
+**Distances are estimated, then overridable.** Without a measured distance, the API
+estimates one from the zone centroids (straight-line distance times 1.35 for Dhaka's
+road network, at least 1.5 km). Dispatchers can enter the real figure instead.
 
 **Business rules in services, not views.** Changing a role or deactivating a user goes
 through `apps/accounts/services.py`, which enforces rules such as "an organization must
@@ -217,8 +249,10 @@ phase):
   bound to localhost in development and never published in production.
 - Unknown URLs return a JSON 404, never a debug page. Production builds ship no source
   maps, and the Docker images exclude `.git`, `.env` and backup files.
-- Tests prove that users cannot read or change another organization's members or audit
-  entries.
+- Tests prove that users cannot read or change another organization's members, audit
+  entries, riders, shipments or delivery attempts, or assign another organization's
+  rider. Other tests pin the number of database queries on list endpoints so N+1
+  regressions fail CI.
 
 ## Environment variables
 
@@ -254,12 +288,16 @@ deployment phase.
 ## Known limitations and next steps
 
 - One organization per user (see design decisions).
+- Shipment details cannot be edited after creation yet; cancel and recreate instead.
+- Zone centroids are approximate and distance estimates ignore actual routes.
+- The rider picker lists active riders alphabetically; ranked recommendations come with
+  the rider-assignment phase.
 - There is no self-service password reset yet; admins set a temporary password when
   adding a member.
 - Signing in from two tabs at exactly the same moment can sign one of them out, because
   refresh tokens rotate on every use. The client already deduplicates refreshes within a
   tab.
-- Next phases: shipments, riders and Dhaka delivery zones; the risk-scoring engine;
+- Next phases: the risk-scoring engine;
   rider assignment with logged overrides; analytics with Redis caching and CSV export;
   the synthetic data seed; Playwright end-to-end tests; deployment; and a final security
   audit.
