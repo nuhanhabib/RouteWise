@@ -1,5 +1,5 @@
 import type { Page } from '../api/members';
-import type { Rider, ShipmentDetail, Zone } from '../api/delivery';
+import type { Recommendations, Rider, ShipmentDetail, Zone } from '../api/delivery';
 
 export const ZONES: Zone[] = [
   { id: 1, name: 'Dhanmondi', slug: 'dhanmondi', latitude: '23.74650', longitude: '90.37600' },
@@ -89,3 +89,71 @@ export const SHIPMENT: ShipmentDetail = {
 export function page<T>(results: T[]): Page<T> {
   return { count: results.length, next: null, previous: null, results };
 }
+
+export const RECOMMENDATIONS: Recommendations = {
+  unavailable: 1,
+  riders: [
+    {
+      rank: 1,
+      recommended: true,
+      rider: { id: 7, full_name: 'Shafiq Islam' },
+      home_zone: 'Gulshan',
+      score: 81,
+      projected_risk: { score: 28, level: 'low' },
+      components: [
+        {
+          key: 'risk',
+          label: 'Projected delay risk',
+          weight: 60,
+          points: 43.2,
+          explanation: 'Delay risk would be 28 (low) with this rider.',
+        },
+        {
+          key: 'proximity',
+          label: 'Proximity to pickup',
+          weight: 25,
+          points: 25,
+          explanation: 'Based in Gulshan, the pickup zone.',
+        },
+        {
+          key: 'capacity',
+          label: 'Spare capacity',
+          weight: 15,
+          points: 12.8,
+          explanation: '13 of 15 slots free after this shipment.',
+        },
+      ],
+    },
+    {
+      rank: 2,
+      recommended: false,
+      rider: { id: 9, full_name: 'Rubel Hossain' },
+      home_zone: 'Mirpur',
+      score: 64,
+      projected_risk: { score: 41, level: 'medium' },
+      components: [
+        {
+          key: 'risk',
+          label: 'Projected delay risk',
+          weight: 60,
+          points: 35.4,
+          explanation: 'Delay risk would be 41 (medium) with this rider.',
+        },
+        {
+          key: 'proximity',
+          label: 'Proximity to pickup',
+          weight: 25,
+          points: 15.6,
+          explanation: 'Based in Mirpur, about 8.5 km from pickup in Gulshan.',
+        },
+        {
+          key: 'capacity',
+          label: 'Spare capacity',
+          weight: 15,
+          points: 13,
+          explanation: '13 of 15 slots free after this shipment.',
+        },
+      ],
+    },
+  ],
+};
