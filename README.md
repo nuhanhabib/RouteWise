@@ -2,10 +2,11 @@
 
 Dispatch and delivery-delay risk for courier companies in Dhaka.
 
-> **Status: Phase 6 of the build.** All features are in place: accounts and roles,
-> the audit log, Dhaka zones, riders, shipments, the delay-risk engine, ranked rider
-> assignment with logged overrides, analytics with CSV export, a synthetic data seed and
-> end-to-end tests. Deployment and a final security audit come next.
+> **Status: complete.** Accounts and roles, the audit log, Dhaka zones, riders,
+> shipments, the delay-risk engine, ranked rider assignment with logged overrides,
+> analytics with CSV export, a synthetic data seed, end-to-end tests, deployment
+> configuration for free tiers and a final security audit
+> ([docs/security-audit.md](docs/security-audit.md)).
 
 ## The problem
 
@@ -414,8 +415,8 @@ versions and audited in CI. Packages are added only when a feature needs them.
 
 ## Security measures
 
-Implemented in Phase 1 (a full audit against the requirements list comes in the final
-phase):
+The full audit, item by item with evidence, is in
+[docs/security-audit.md](docs/security-audit.md). In summary:
 
 - Secrets only in environment variables; `.env` is git-ignored and only `.env.example`
   with placeholder values is committed. CI scans the full git history with gitleaks.
@@ -432,8 +433,10 @@ phase):
   endpoints.
 - Security headers: HSTS, Content-Security-Policy, X-Content-Type-Options,
   X-Frame-Options, Referrer-Policy, Permissions-Policy and Cross-Origin-Opener-Policy.
-- The app connects to Postgres as a dedicated non-superuser role. The database port is
-  bound to localhost in development and never published in production.
+- The app connects to Postgres as a dedicated non-superuser role. In production,
+  migrations run as the owner role and requests as a role that can only read and write
+  rows, and cannot edit or delete audit entries. The database port is bound to localhost
+  in development.
 - Unknown URLs return a JSON 404, never a debug page. Production builds ship no source
   maps, and the Docker images exclude `.git`, `.env` and backup files.
 - Tests prove that users cannot read or change another organization's members, audit
@@ -470,8 +473,15 @@ phase):
 | `APP_DB_NAME`, `APP_DB_USER`, `APP_DB_PASSWORD` | Compose only | | The least-privilege role the app uses locally                 |
 | `VITE_API_PROXY_TARGET`    | no               | `http://localhost:8000` | Where the Vite dev server forwards `/api`                           |
 
-Deployment-specific variables (Render, Neon, Upstash, Vercel) are documented in the
-deployment phase.
+Deployment adds `DATABASE_MIGRATION_URL`, `RUN_MIGRATIONS`, `WEB_CONCURRENCY` and
+`PORT`; [docs/deployment.md](docs/deployment.md) lists every variable per service.
+
+## Deployment
+
+The API deploys to Render from `render.yaml`, the database to Neon, Redis to Upstash and
+the frontend to Vercel from `frontend/vercel.json`, all on free tiers. The step-by-step
+guide, including the least-privilege database role, is in
+[docs/deployment.md](docs/deployment.md).
 
 ## Known limitations and next steps
 
@@ -493,4 +503,9 @@ deployment phase.
 - Analytics count only what the app records. A parcel delivered late without a failed
   attempt has no recorded reason, so it does not appear in "Top delay reasons".
 - Seeded history has no audit log entries; the audit log starts with real activity.
-- Next phases: deployment and a final security audit.
+- Render's free tier sleeps when idle, so the first request after a quiet period is
+  slow, and it has no background worker; see the deployment guide for running the
+  token clean-up without one.
+- See the residual risks in [docs/security-audit.md](docs/security-audit.md): inline
+  styles allowed by the CSP, coarse per-IP limits behind the Vercel proxy, and no
+  password reset or MFA yet.
