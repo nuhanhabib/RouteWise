@@ -2,7 +2,7 @@
 # Runs once, when the database volume is first created.
 # The application connects as a dedicated non-superuser role rather than the
 # container's superuser. CREATEDB is granted only so the test suite can create its
-# throwaway test database; production roles do not get it (see docs/deployment.md).
+# throwaway test database; production roles should not have it.
 set -eu
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<SQL
