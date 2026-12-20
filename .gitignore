@@ -40,4 +40,5 @@ Thumbs.db
 *.orig
 *.sql
 *.dump
+*.rdb
 *.sqlite3
